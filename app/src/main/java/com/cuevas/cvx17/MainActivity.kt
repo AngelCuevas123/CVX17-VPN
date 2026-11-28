@@ -257,8 +257,7 @@ private fun ConnectionCard() {
         Text("Tu privacidad está en pausa", color = CvxText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(7.dp))
         Text(
-            "Configura el servidor para activar
-una conexión VPN segura.",
+            "Configura el servidor para activar\nuna conexión VPN segura.",
             color = CvxText.copy(alpha = 0.68f),
             fontSize = 12.sp,
             lineHeight = 18.sp,
