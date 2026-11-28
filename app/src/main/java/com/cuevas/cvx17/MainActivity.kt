@@ -463,7 +463,7 @@ private fun GlassNavigationBar(
             .clip(CircleShape)
             .background(Color(0xF21F2937))
             .border(1.dp, CvxBorder, CircleShape)
-            .selectableGroup()
+            .semantics { selectableGroup() }
             .padding(6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
