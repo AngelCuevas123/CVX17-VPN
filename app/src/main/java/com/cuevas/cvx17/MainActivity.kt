@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -231,7 +230,7 @@ private fun ConnectionCard() {
             .clip(RoundedCornerShape(30.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF263244), Color(0xFF1F2937), Color(0xFF171E2A))
+                    listOf(CvxSurface, CvxBackground, CvxSurface)
                 )
             )
             .border(1.dp, CvxBorder, RoundedCornerShape(30.dp))
@@ -245,9 +244,9 @@ private fun ConnectionCard() {
         ) {
             Text("ESTADO DE CONEXIÓN", color = CvxText.copy(alpha = 0.72f), fontSize = 9.sp, letterSpacing = 1.6.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color(0xFFD4B878)))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(CvxAccent))
                 Spacer(Modifier.width(6.dp))
-                Text("EN CONFIGURACIÓN", color = Color(0xFFE1D3A8), fontSize = 8.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                Text("EN CONFIGURACIÓN", color = CvxAccent, fontSize = 8.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -257,7 +256,7 @@ private fun ConnectionCard() {
             modifier = Modifier
                 .size(142.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF111827))
+                .background(CvxBackground)
                 .border(1.dp, CvxAccent.copy(alpha = 0.55f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
