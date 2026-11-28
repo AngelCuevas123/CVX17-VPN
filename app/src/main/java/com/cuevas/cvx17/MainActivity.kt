@@ -477,7 +477,7 @@ private fun GlassNavigationBar(
                 label = "tabTint"
             )
             val iconScale by animateFloatAsState(
-                targetValue = if (selected) 1.16f else 1f,
+                targetValue = if (selected) 1.08f else 1f,
                 animationSpec = spring(dampingRatio = 0.48f, stiffness = 420f),
                 label = "tabIconScale"
             )
@@ -489,7 +489,7 @@ private fun GlassNavigationBar(
 
             Row(
                 modifier = Modifier
-                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
                     .clip(CircleShape)
                     .background(if (selected) CvxAccent else Color.Transparent)
                     .semantics {
@@ -497,15 +497,15 @@ private fun GlassNavigationBar(
                         this.selected = selected
                     }
                     .clickable(role = Role.Tab) { onSelect(index) }
-                    .padding(horizontal = if (selected) 15.dp else 13.dp, vertical = 11.dp),
+                    .padding(horizontal = if (selected) 16.dp else 15.dp, vertical = 15.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = tab.symbol,
                     color = if (selected) Color.White else tint,
-                    fontSize = 18.sp,
-                    lineHeight = 20.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 24.sp,
                     modifier = Modifier
                         .scale(iconScale)
                         .rotate(if (selected) iconRotation else 0f)
