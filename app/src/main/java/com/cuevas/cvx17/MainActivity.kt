@@ -1,7 +1,10 @@
 package com.cuevas.cvx17
 
+import android.app.Activity
+import android.net.VpnService
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -42,7 +45,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,17 +68,73 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cuevas.cvx17.ui.theme.CVX17Theme
+import com.cuevas.cvx17.vpn.WireGuardController
 import com.cuevas.cvx17.ui.theme.*
 
 class MainActivity : ComponentActivity() {
+    private lateinit var vpnController: WireGuardController
+
+    private var vpnStatus by mutableStateOf(WireGuardController.Status.DISCONNECTED)
+    private var configLoaded by mutableStateOf(false)
+    private var vpnMessage by mutableStateOf<String?>(null)
+
+    private val vpnPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                vpnController.connect()
+            } else {
+                vpnMessage = "Permiso VPN no concedido."
+            }
+        }
+
+    private val configPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                val input = contentResolver.openInputStream(uri)
+                if (input == null) {
+                    vpnMessage = "No se pudo abrir el archivo seleccionado."
+                } else {
+                    vpnController.loadConfig(input) { success, error ->
+                        configLoaded = success
+                        vpnMessage = error ?: if (success) "Configuración WireGuard importada." else null
+                    }
+                }
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        vpnController = WireGuardController(this)
+        vpnController.onStatusChanged = { status, message ->
+            vpnStatus = status
+            vpnMessage = message
+        }
+
         enableEdgeToEdge()
         setContent {
             CVX17Theme {
-                CVX17App()
+                CVX17App(
+                    vpnStatus = vpnStatus,
+                    configLoaded = configLoaded,
+                    vpnMessage = vpnMessage,
+                    onImportConfig = { configPicker.launch(arrayOf("*/*")) },
+                    onConnect = {
+                        val permissionIntent = VpnService.prepare(this)
+                        if (permissionIntent != null) {
+                            vpnPermissionLauncher.launch(permissionIntent)
+                        } else {
+                            vpnController.connect()
+                        }
+                    },
+                    onDisconnect = { vpnController.disconnect() }
+                )
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (::vpnController.isInitialized) vpnController.close()
+        super.onDestroy()
     }
 }
 
@@ -85,7 +146,14 @@ private enum class AppTab(val label: String, val symbol: String) {
 }
 
 @Composable
-private fun CVX17App() {
+private fun CVX17App(
+    vpnStatus: WireGuardController.Status,
+    configLoaded: Boolean,
+    vpnMessage: String?,
+    onImportConfig: () -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit
+) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
     Box(
@@ -104,7 +172,7 @@ private fun CVX17App() {
                 label = "screenTransition"
             ) { tab ->
                 when (tab) {
-                    AppTab.HOME -> HomeScreen()
+                    AppTab.HOME -> HomeScreen(vpnStatus, configLoaded, vpnMessage, onImportConfig, onConnect, onDisconnect)
                     AppTab.LOCATIONS -> LocationsScreen()
                     AppTab.ACTIVITY -> ActivityScreen()
                     AppTab.SETTINGS -> SettingsScreen()
@@ -124,7 +192,14 @@ private fun CVX17App() {
 }
 
 @Composable
-private fun HomeScreen() {
+private fun HomeScreen(
+    vpnStatus: WireGuardController.Status,
+    configLoaded: Boolean,
+    vpnMessage: String?,
+    onImportConfig: () -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -184,7 +259,7 @@ private fun HomeScreen() {
 
         Spacer(Modifier.height(28.dp))
 
-        ConnectionCard()
+        ConnectionCard(vpnStatus, configLoaded, vpnMessage, onImportConfig, onConnect, onDisconnect)
 
         Spacer(Modifier.height(18.dp))
 
@@ -199,7 +274,7 @@ private fun HomeScreen() {
                 modifier = Modifier.weight(1f),
                 eyebrow = "PROTOCOLO",
                 title = "WireGuard",
-                detail = "Preparado para integrar"
+                detail = if (configLoaded) "Configuración cargada" else "Importa un archivo .conf"
             )
         }
 
@@ -229,7 +304,24 @@ private fun HomeScreen() {
 }
 
 @Composable
-private fun ConnectionCard() {
+private fun ConnectionCard(
+    vpnStatus: WireGuardController.Status,
+    configLoaded: Boolean,
+    vpnMessage: String?,
+    onImportConfig: () -> Unit,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    val connected = vpnStatus == WireGuardController.Status.CONNECTED
+    val busy = vpnStatus == WireGuardController.Status.CONNECTING ||
+        vpnStatus == WireGuardController.Status.DISCONNECTING
+    val statusLabel = when (vpnStatus) {
+        WireGuardController.Status.DISCONNECTED -> "DESCONECTADO"
+        WireGuardController.Status.CONNECTING -> "CONECTANDO"
+        WireGuardController.Status.CONNECTED -> "CONECTADO"
+        WireGuardController.Status.DISCONNECTING -> "DESCONECTANDO"
+        WireGuardController.Status.ERROR -> "ERROR"
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -252,7 +344,7 @@ private fun ConnectionCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(CvxAccent))
                 Spacer(Modifier.width(6.dp))
-                Text("EN CONFIGURACIÓN", color = CvxAccent, fontSize = 8.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                Text(statusLabel, color = CvxAccent, fontSize = 8.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -279,10 +371,15 @@ private fun ConnectionCard() {
         }
 
         Spacer(Modifier.height(22.dp))
-        Text("Tu privacidad está en pausa", color = CvxText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (connected) "Tu conexión está protegida" else "Tu privacidad está en pausa",
+            color = CvxText, fontSize = 19.sp, fontWeight = FontWeight.SemiBold
+        )
         Spacer(Modifier.height(7.dp))
         Text(
-            "Configura el servidor para activar\nuna conexión VPN segura.",
+            if (connected) "El túnel WireGuard está activo en este dispositivo."
+            else if (configLoaded) "Tu configuración está lista. Ya puedes solicitar la conexión VPN."
+            else "Importa tu archivo de configuración WireGuard para activar una conexión segura.",
             color = CvxText.copy(alpha = 0.68f),
             fontSize = 12.sp,
             lineHeight = 18.sp,
@@ -290,19 +387,55 @@ private fun ConnectionCard() {
         )
         Spacer(Modifier.height(22.dp))
         Button(
-            onClick = { },
-            enabled = false,
+            onClick = if (connected) onDisconnect else onConnect,
+            enabled = configLoaded && !busy,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(17.dp),
             colors = ButtonDefaults.buttonColors(
-                disabledContainerColor = CvxAccent,
-                disabledContentColor = CvxText
+                containerColor = CvxAccent,
+                contentColor = CvxText,
+                disabledContainerColor = CvxAccent.copy(alpha = 0.35f),
+                disabledContentColor = CvxText.copy(alpha = 0.65f)
             )
         ) {
-            Text("Conexión próximamente", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                when {
+                    busy -> "Un momento..."
+                    connected -> "Desconectar"
+                    else -> "Conectar con WireGuard"
+                },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
-        Spacer(Modifier.height(12.dp))
-        Text("La conexión real se habilitará al integrar WireGuard.", color = CvxText.copy(alpha = 0.48f), fontSize = 10.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            if (configLoaded) "Configuración importada · WireGuard"
+            else "Primero importa tu archivo .conf",
+            color = CvxMuted,
+            fontSize = 10.sp,
+            textAlign = TextAlign.Center
+        )
+        if (vpnMessage != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                vpnMessage,
+                color = if (vpnStatus == WireGuardController.Status.ERROR) CvxAccent else CvxMuted,
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Importar configuración .conf",
+            color = CvxText,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onImportConfig)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        )
     }
 }
 
