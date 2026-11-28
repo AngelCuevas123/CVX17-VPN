@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -52,6 +53,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -458,6 +463,7 @@ private fun GlassNavigationBar(
             .clip(CircleShape)
             .background(Color(0xF21F2937))
             .border(1.dp, CvxBorder, CircleShape)
+            .selectableGroup()
             .padding(6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
@@ -482,9 +488,14 @@ private fun GlassNavigationBar(
 
             Row(
                 modifier = Modifier
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
                     .background(if (selected) CvxAccent else Color.Transparent)
-                    .clickable { onSelect(index) }
+                    .semantics {
+                        contentDescription = tab.label
+                        this.selected = selected
+                    }
+                    .clickable(role = Role.Tab) { onSelect(index) }
                     .padding(horizontal = if (selected) 15.dp else 13.dp, vertical = 11.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
