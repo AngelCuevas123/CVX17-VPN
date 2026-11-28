@@ -1,6 +1,8 @@
 package com.cuevas.cvx17.vpn
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
@@ -19,12 +21,13 @@ class WireGuardController(context: Context) {
 
     private val appContext = context.applicationContext
     private val backend = GoBackend(appContext)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val tunnel = object : Tunnel {
         override fun getName(): String = "CVX17"
 
         override fun onStateChange(newState: Tunnel.State) {
-            onStatusChanged?.invoke(
+            publishStatus(
                 if (newState == Tunnel.State.UP) Status.CONNECTED else Status.DISCONNECTED,
                 null
             )
@@ -35,6 +38,14 @@ class WireGuardController(context: Context) {
     var onStatusChanged: ((Status, String?) -> Unit)? = null
 
     @Volatile
+    var isConfigLoaded: Boolean = false
+        private set
+
+    private fun publishStatus(status: Status, message: String?) {
+        mainHandler.post { onStatusChanged?.invoke(status, message) }
+    }
+
+    @Volatile
     private var loadedConfig: Config? = null
 
     fun loadConfig(input: InputStream, onComplete: (Boolean, String?) -> Unit) {
@@ -43,10 +54,14 @@ class WireGuardController(context: Context) {
                 input.use {
                     loadedConfig = Config.parse(BufferedReader(InputStreamReader(it, Charsets.UTF_8)))
                 }
-                onComplete(true, null)
+                isConfigLoaded = true
+                mainHandler.post { onComplete(true, null) }
             } catch (error: Exception) {
                 loadedConfig = null
-                onComplete(false, "No se pudo leer la configuración WireGuard. Revisa el archivo .conf.")
+                isConfigLoaded = false
+                mainHandler.post {
+                    onComplete(false, "No se pudo leer la configuración WireGuard. Revisa el archivo .conf.")
+                }
             }
         }
     }
@@ -54,17 +69,17 @@ class WireGuardController(context: Context) {
     fun connect() {
         val config = loadedConfig
         if (config == null) {
-            onStatusChanged?.invoke(Status.ERROR, "Primero importa un archivo de configuración .conf.")
+            publishStatus(Status.ERROR, "Primero importa un archivo de configuración .conf.")
             return
         }
 
-        onStatusChanged?.invoke(Status.CONNECTING, null)
+        publishStatus(Status.CONNECTING, null)
         executor.execute {
             try {
                 backend.setState(tunnel, Tunnel.State.UP, config)
-                onStatusChanged?.invoke(Status.CONNECTED, null)
+                publishStatus(Status.CONNECTED, null)
             } catch (error: Exception) {
-                onStatusChanged?.invoke(
+                publishStatus(
                     Status.ERROR,
                     "No se pudo iniciar el túnel. Verifica el servidor y la configuración."
                 )
@@ -73,13 +88,13 @@ class WireGuardController(context: Context) {
     }
 
     fun disconnect() {
-        onStatusChanged?.invoke(Status.DISCONNECTING, null)
+        publishStatus(Status.DISCONNECTING, null)
         executor.execute {
             try {
                 backend.setState(tunnel, Tunnel.State.DOWN, null)
-                onStatusChanged?.invoke(Status.DISCONNECTED, null)
+                publishStatus(Status.DISCONNECTED, null)
             } catch (error: Exception) {
-                onStatusChanged?.invoke(Status.ERROR, "No se pudo cerrar el túnel correctamente.")
+                publishStatus(Status.ERROR, "No se pudo cerrar el túnel correctamente.")
             }
         }
     }
