@@ -4,8 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -79,11 +89,21 @@ private fun CVX17App() {
             .background(CvxBackground)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            when (AppTab.entries[selectedTab]) {
-                AppTab.HOME -> HomeScreen()
-                AppTab.LOCATIONS -> LocationsScreen()
-                AppTab.ACTIVITY -> ActivityScreen()
-                AppTab.SETTINGS -> SettingsScreen()
+            AnimatedContent(
+                targetState = AppTab.entries[selectedTab],
+                transitionSpec = {
+                    (fadeIn(spring(stiffness = 420f)) +
+                        slideInHorizontally(initialOffsetX = { it / 14 })) togetherWith
+                        (fadeOut() + slideOutHorizontally(targetOffsetX = { -it / 14 }))
+                },
+                label = "screenTransition"
+            ) { tab ->
+                when (tab) {
+                    AppTab.HOME -> HomeScreen()
+                    AppTab.LOCATIONS -> LocationsScreen()
+                    AppTab.ACTIVITY -> ActivityScreen()
+                    AppTab.SETTINGS -> SettingsScreen()
+                }
             }
         }
 
@@ -93,7 +113,7 @@ private fun CVX17App() {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
+                .padding(bottom = 16.dp)
         )
     }
 }
@@ -211,10 +231,10 @@ private fun ConnectionCard() {
             .clip(RoundedCornerShape(30.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF294A37), Color(0xFF1E3A2E), Color(0xFF172C22))
+                    listOf(Color(0xFF263244), Color(0xFF1F2937), Color(0xFF171E2A))
                 )
             )
-            .border(1.dp, Color(0xFF526B51).copy(alpha = 0.55f), RoundedCornerShape(30.dp))
+            .border(1.dp, CvxBorder, RoundedCornerShape(30.dp))
             .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -237,16 +257,16 @@ private fun ConnectionCard() {
             modifier = Modifier
                 .size(142.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF14291F).copy(alpha = 0.75f))
-                .border(1.dp, Color(0xFF6B8668).copy(alpha = 0.45f), CircleShape),
+                .background(Color(0xFF111827))
+                .border(1.dp, CvxAccent.copy(alpha = 0.55f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .size(112.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF34513C))
-                    .border(1.dp, Color(0xFF8DA080).copy(alpha = 0.4f), CircleShape),
+                    .background(CvxAccent.copy(alpha = 0.18f))
+                    .border(1.dp, CvxAccent.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text("⏻", color = CvxText, fontSize = 48.sp, fontWeight = FontWeight.Light)
@@ -435,29 +455,66 @@ private fun GlassNavigationBar(
 ) {
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(25.dp))
-            .background(Color(0xE6223329))
-            .border(1.dp, Color(0xFF819078).copy(alpha = 0.28f), RoundedCornerShape(25.dp))
-            .padding(horizontal = 7.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .wrapContentWidth()
+            .clip(CircleShape)
+            .background(Color(0xF21F2937))
+            .border(1.dp, CvxBorder, CircleShape)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         AppTab.entries.forEachIndexed { index, tab ->
             val selected = selectedIndex == index
-            val tint by animateColorAsState(if (selected) CvxText else CvxMuted, label = "tabTint")
-            val scale by animateFloatAsState(if (selected) 1f else 0.94f, label = "tabScale")
-            Column(
-                modifier = Modifier.weight(1f).scale(scale)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(if (selected) CvxAccent.copy(alpha = 0.34f) else Color.Transparent)
+            val tint by animateColorAsState(
+                targetValue = if (selected) CvxText else CvxMuted,
+                animationSpec = spring(stiffness = 500f),
+                label = "tabTint"
+            )
+            val iconScale by animateFloatAsState(
+                targetValue = if (selected) 1.16f else 1f,
+                animationSpec = spring(dampingRatio = 0.48f, stiffness = 420f),
+                label = "tabIconScale"
+            )
+            val iconRotation by animateFloatAsState(
+                targetValue = if (selected) 12f else 0f,
+                animationSpec = spring(dampingRatio = 0.42f, stiffness = 380f),
+                label = "tabIconRotation"
+            )
+
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (selected) CvxAccent else Color.Transparent)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(horizontal = if (selected) 15.dp else 13.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(tab.symbol, color = tint, fontSize = 19.sp, lineHeight = 22.sp)
-                Spacer(Modifier.height(3.dp))
-                Text(tab.label, color = tint, fontSize = 9.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+                Text(
+                    text = tab.symbol,
+                    color = if (selected) Color.White else tint,
+                    fontSize = 18.sp,
+                    lineHeight = 20.sp,
+                    modifier = Modifier
+                        .scale(iconScale)
+                        .rotate(if (selected) iconRotation else 0f)
+                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = selected,
+                    enter = fadeIn() + androidx.compose.animation.expandHorizontally(),
+                    exit = fadeOut() + androidx.compose.animation.shrinkHorizontally()
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = tab.label,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }
