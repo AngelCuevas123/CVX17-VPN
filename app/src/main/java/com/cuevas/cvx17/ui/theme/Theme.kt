@@ -8,13 +8,13 @@ private val CvxColorScheme = darkColorScheme(
     primary = CvxAccent,
     onPrimary = CvxText,
     secondary = CvxAccentSoft,
-    onSecondary = CvxBackground,
-    tertiary = CvxAccentSoft,
+    onSecondary = CvxText,
+    tertiary = CvxAccent,
     background = CvxBackground,
     onBackground = CvxText,
     surface = CvxSurface,
     onSurface = CvxText,
-    surfaceVariant = CvxBorder,
+    surfaceVariant = CvxAccentSoft,
     onSurfaceVariant = CvxMuted,
     outline = CvxBorder
 )
